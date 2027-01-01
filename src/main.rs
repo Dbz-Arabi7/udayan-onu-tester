@@ -57,6 +57,7 @@ struct OnuTesterApp {
     scan_receiver: Option<mpsc::Receiver<diagnostics::ScanReport>>,
     scan_report: Option<diagnostics::ScanReport>,
     scan_running: bool,
+    fiber_connected: bool,
 }
 
 impl Default for OnuTesterApp {
@@ -75,6 +76,7 @@ impl Default for OnuTesterApp {
             scan_receiver: None,
             scan_report: None,
             scan_running: false,
+            fiber_connected: false,
         };
         app.refresh_adapters();
         app
@@ -289,6 +291,7 @@ impl eframe::App for OnuTesterApp {
                 });
             });
             ui.small("Read-only scan of common ONU management IPs and the selected gateway. No subnet-wide scan and no device configuration changes.");
+            ui.checkbox(&mut self.fiber_connected, "Fiber cable connected to this ONU");
             if let Some(report) = &self.scan_report {
                 ui.label(format!(
                     "Checked {} addresses in {} ms • Internet TCP check: {}",
@@ -344,9 +347,9 @@ impl eframe::App for OnuTesterApp {
             checklist_row(ui, "1. Ethernet link / negotiated speed", self.link_status, &self.link_detail);
             checklist_row(ui, "2. ONU management IP discovery", if self.scan_report.as_ref().map(|r| !r.devices.is_empty()).unwrap_or(false) { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::Fail } else { TestStatus::Waiting }, "Checks a limited set of common management addresses and reports reachable services. No response is not proof of a faulty ONU.");
             checklist_row(ui, "3. ONU identification", TestStatus::NotAvailable, "Not implemented — later milestone.");
-            checklist_row(ui, "4. LAN stability", if self.scan_report.as_ref().and_then(|r| r.devices.first()).is_some() { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, "Five TCP reconnect samples are taken against the first discovered management service; this is a short check, not a long soak test.");
-            checklist_row(ui, "5. PON / GPON registration", TestStatus::NotAvailable, "Requires supported ONU/OLT management access.");
-            checklist_row(ui, "6. Optical power", TestStatus::NotAvailable, "Requires supported ONU/OLT optical diagnostics.");
+            checklist_row(ui, "4. LAN stability", self.scan_report.as_ref().and_then(|r| r.devices.first()).map(|d| if d.stability_successes >= 4 { TestStatus::Pass } else { TestStatus::Fail }).unwrap_or(if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }), "Five TCP reconnect samples are taken against the first discovered management service; this is a short check, not a long soak test.");
+            checklist_row(ui, "5. PON / GPON registration", if self.fiber_connected { TestStatus::NotAvailable } else { TestStatus::Waiting }, if self.fiber_connected { "Fiber marked connected, but PON registration needs supported ONU/OLT management access." } else { "PENDING — connect the fiber cable to attempt optical/PON diagnostics." });
+            checklist_row(ui, "6. Optical power", if self.fiber_connected { TestStatus::NotAvailable } else { TestStatus::Waiting }, if self.fiber_connected { "Fiber marked connected, but optical power needs supported ONU/OLT diagnostics." } else { "PENDING — waiting for fiber connection." });
             checklist_row(ui, "7. Internet reachability", self.scan_report.as_ref().map(|r| if r.internet_reachable { TestStatus::Pass } else { TestStatus::Fail }).unwrap_or(TestStatus::Waiting), "Basic TCP reachability to 1.1.1.1:443 only; this is not a bandwidth/speed test.");
             checklist_row(ui, "8. Internet throughput", TestStatus::NotAvailable, "A reliable throughput test requires an approved test endpoint; not implemented.");
 
