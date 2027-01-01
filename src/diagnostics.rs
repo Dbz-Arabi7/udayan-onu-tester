@@ -16,6 +16,9 @@ pub struct DeviceProbe {
     pub page_title: Option<String>,
     pub identity_clues: Vec<String>,
     pub mac_address: Option<String>,
+    pub stability_attempts: u8,
+    pub stability_successes: u8,
+    pub stability_avg_ms: Option<u128>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -137,8 +140,31 @@ fn probe_device(ip: &str) -> Option<DeviceProbe> {
         None
     } else {
         found.mac_address = lookup_arp_mac(ip);
+        let (attempts, successes, average) = measure_stability(ip, found.open_ports[0]);
+        found.stability_attempts = attempts;
+        found.stability_successes = successes;
+        found.stability_avg_ms = average;
         Some(found)
     }
+}
+
+fn measure_stability(ip: &str, port: u16) -> (u8, u8, Option<u128>) {
+    let attempts = 5_u8;
+    let mut successes = 0_u8;
+    let mut total_ms = 0_u128;
+    for _ in 0..attempts {
+        let started = Instant::now();
+        if TcpStream::connect_timeout(
+            &SocketAddr::new(ip.parse().expect("validated IPv4 candidate"), port),
+            Duration::from_millis(350),
+        ).is_ok() {
+            successes += 1;
+            total_ms += started.elapsed().as_millis();
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    let average = if successes > 0 { Some(total_ms / successes as u128) } else { None };
+    (attempts, successes, average)
 }
 
 fn parse_http_clues(response: &str, found: &mut DeviceProbe) {
@@ -171,13 +197,15 @@ fn lookup_arp_mac(ip: &str) -> Option<String> {
     let output = Command::new("arp").arg("-a").output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
     for line in text.lines() {
-        if line.contains(ip) {
-            for token in line.split_whitespace() {
-                let normalized = token.replace('-', ":");
-                let parts: Vec<_> = normalized.split(':').collect();
-                if parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())) {
-                    return Some(normalized.to_ascii_uppercase());
-                }
+        let mut tokens = line.split_whitespace();
+        if tokens.next() != Some(ip) {
+            continue;
+        }
+        for token in tokens {
+            let normalized = token.replace('-', ":");
+            let parts: Vec<_> = normalized.split(':').collect();
+            if parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())) {
+                return Some(normalized.to_ascii_uppercase());
             }
         }
     }
