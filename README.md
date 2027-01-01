@@ -1,63 +1,57 @@
-# UDAYAN ONU TESTER — Milestone 0 + 1
+# UDAYAN ONU TESTER
 
-A Windows desktop bench tool for checking returned ONUs one at a time.
+A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 
-## Implemented now
+## Implemented
 
-- Native desktop dashboard using Rust + eframe/egui.
-- Reads actual Windows Ethernet adapter information through the Windows IP Helper API.
-- Lists physical Ethernet adapters and lets the operator choose which PC port is connected to the ONU.
-- Displays the selected adapter MAC address, physical link state and negotiated link speed.
-- Refreshes adapter state automatically every two seconds and supports manual refresh.
-- Clearly labels all later diagnostic stages as not implemented.
+- Rust + eframe/egui desktop dashboard.
+- Reads Windows physical Ethernet adapter details: adapter name, description, MAC, link state and negotiated speed.
+- Selects the exact PC Ethernet adapter connected to the ONU.
+- Displays the PC-side IPv4 address and default gateway.
+- Refreshes physical adapter state every two seconds.
+- Runs a read-only ONU management discovery in a background thread.
+- Checks a small allow-list of common private ONU management addresses plus the selected adapter gateway.
+- Probes common management service ports (HTTP/HTTPS, SSH and Telnet) without attempting logins.
+- Reads an HTTP page title and server header when a plain HTTP management page responds.
+- Reads the Windows ARP cache for a candidate IP's MAC address when available.
+- Performs a basic outbound TCP reachability check to 1.1.1.1:443.
+- Includes unit tests for bounded candidate selection and basic HTTP fingerprint parsing.
+- Keeps PON, optical and throughput results explicitly unavailable until supported diagnostics exist.
 
-## Important limitation
+## Safety boundaries
 
-A detected Ethernet link proves only that the PC network adapter sees a physical Ethernet link. It does **not** prove that the ONU is fully healthy, that its PON is registered, that optical power is good, or that it can pass internet traffic.
+- The tool does not configure the PC network adapter.
+- The tool does not set a static IP, change routes, or alter DNS.
+- The tool does not send configuration commands to the ONU, OLT or MikroTik.
+- The discovery scan does not sweep the whole subnet. It checks only a small list of common management IPs and the selected adapter's gateway.
+- The tool does not attempt default passwords, credential guessing, or authentication bypass.
+- An open port, HTTP title, ARP MAC, or vendor keyword is only a clue. It is not proof of exact model or device health.
 
-A no-link result can also be caused by a bad Ethernet cable, disabled PC adapter, missing driver, or power issue. Retest with a known-good cable and PC port before rejecting an ONU.
+## What cannot be confirmed from the PC Ethernet cable alone
 
-## Not implemented yet
+- GPON/EPON registration state.
+- Optical receive/transmit power and optical alarms.
+- ONU temperature, uptime, firmware and serial number unless a supported, accessible management interface exposes them.
+- Reliable Internet throughput without a known test endpoint.
+- Full hardware health.
 
-- DHCP / IP discovery
-- ONU brand/model/serial/firmware fingerprinting
-- Management-interface probing
-- LAN stability / soak test
-- PON registration and optical power
-- Internet connectivity / throughput test
-- Final ready/reject/incomplete verdict and inventory
+PON and optical checks generally require supported ONU management (for example, read-only OMCI/vendor diagnostics) or read-only access to the ISP's OLT. This application currently has no OLT integration or credentials. It must therefore return **INCOMPLETE**, not READY, when those required checks are unavailable.
 
-These features will be added only after the current milestone is compiled and hardware-tested. OLT/MikroTik configuration will not be changed by this tool.
+## Run the application
 
-## Build on Windows 10/11
+Download the `udayan-onu-tester-windows-x64` artifact from the latest successful GitHub Actions run. Extract the ZIP and launch `udayan-onu-tester.exe`.
 
-1. Install Rust with the MSVC toolchain from https://rustup.rs.
-2. Open PowerShell in the project folder.
-3. Run:
+## Bench test
 
-   ```powershell
-   cargo build --release
-   ```
+1. Use a known-good power adapter and Ethernet cable.
+2. Connect the ONU LAN port directly to the PC Ethernet port.
+3. Keep other Ethernet adapters disconnected or select the correct adapter manually.
+4. Wait for physical link-up.
+5. Press **Start Full Test**.
+6. Review discovered IPs, open ports, HTTP clues and ARP MAC if available.
+7. Connect fiber only when ready to test on the authorized optical/OLT setup.
+8. Never label the ONU healthy solely because Ethernet or an HTTP page responds.
 
-4. Run:
+## Verification
 
-   ```powershell
-   .\target\release\udayan-onu-tester.exe
-   ```
-
-The Windows GitHub Actions workflow also compiles the release build and uploads the executable as a workflow artifact when the build succeeds.
-
-## Hardware check required
-
-1. Connect the ONU power adapter.
-2. Connect the ONU LAN port to the PC Ethernet port.
-3. Open the app and select the Ethernet adapter connected to the ONU.
-4. Confirm the link status and negotiated speed.
-5. Remove the Ethernet cable and confirm the app changes to no-link.
-6. Reconnect and confirm the link returns.
-
-Use a known-good Ethernet cable and PC port. The physical hardware check cannot be performed by GitHub Actions.
-
-## Next milestone
-
-After Milestone 0+1 builds successfully and the operator confirms link-up/link-down behavior on the actual Windows PC, proceed to Milestone 2: safe local IP discovery. Do not claim full ONU health until the required PON/optical/network checks are implemented and passed.
+GitHub Actions runs formatting, Windows release compilation and unit tests. CI confirms that the code compiles; it cannot perform a physical ONU, fiber, optical-power or OLT test.
