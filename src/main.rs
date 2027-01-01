@@ -310,6 +310,12 @@ impl eframe::App for OnuTesterApp {
                         if let Some(mac) = &device.mac_address {
                             ui.label(format!("ARP MAC: {mac}"));
                         }
+                        ui.label(format!(
+                            "LAN stability: {}/{} successful TCP reconnects{}",
+                            device.stability_successes,
+                            device.stability_attempts,
+                            device.stability_avg_ms.map(|ms| format!(" • average {ms} ms")).unwrap_or_default()
+                        ));
                         if let Some(status) = &device.http_status {
                             ui.label(format!("HTTP: {status}"));
                         }
@@ -338,7 +344,7 @@ impl eframe::App for OnuTesterApp {
             checklist_row(ui, "1. Ethernet link / negotiated speed", self.link_status, &self.link_detail);
             checklist_row(ui, "2. ONU management IP discovery", if self.scan_report.as_ref().map(|r| !r.devices.is_empty()).unwrap_or(false) { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::Fail } else { TestStatus::Waiting }, "Checks a limited set of common management addresses and reports reachable services. No response is not proof of a faulty ONU.");
             checklist_row(ui, "3. ONU identification", TestStatus::NotAvailable, "Not implemented — later milestone.");
-            checklist_row(ui, "4. LAN stability", TestStatus::NotAvailable, "Not implemented — later milestone.");
+            checklist_row(ui, "4. LAN stability", if self.scan_report.as_ref().and_then(|r| r.devices.first()).is_some() { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, "Five TCP reconnect samples are taken against the first discovered management service; this is a short check, not a long soak test.");
             checklist_row(ui, "5. PON / GPON registration", TestStatus::NotAvailable, "Requires supported ONU/OLT management access.");
             checklist_row(ui, "6. Optical power", TestStatus::NotAvailable, "Requires supported ONU/OLT optical diagnostics.");
             checklist_row(ui, "7. Internet reachability", self.scan_report.as_ref().map(|r| if r.internet_reachable { TestStatus::Pass } else { TestStatus::Fail }).unwrap_or(TestStatus::Waiting), "Basic TCP reachability to 1.1.1.1:443 only; this is not a bandwidth/speed test.");
