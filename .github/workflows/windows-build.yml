@@ -20,6 +20,9 @@ jobs:
       - name: Format Rust source
         run: cargo fmt --all
 
+      - name: Run unit tests
+        run: cargo test --release
+
       - name: Compile release build
         run: cargo build --release
 
