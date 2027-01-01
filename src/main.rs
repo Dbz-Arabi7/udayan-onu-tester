@@ -212,6 +212,22 @@ impl eframe::App for OnuTesterApp {
                                 .unwrap_or("—");
                             ui.label(description);
                             ui.end_row();
+
+                            ui.label("PC IPv4 address");
+                            let ipv4 = self.selected_adapter
+                                .and_then(|i| self.adapters.get(i))
+                                .map(|a| if a.ipv4_addresses.is_empty() { "Not assigned".to_owned() } else { a.ipv4_addresses.join(", ") })
+                                .unwrap_or_else(|| "—".to_owned());
+                            ui.monospace(ipv4);
+                            ui.end_row();
+
+                            ui.label("Default gateway");
+                            let gateway = self.selected_adapter
+                                .and_then(|i| self.adapters.get(i))
+                                .map(|a| if a.gateways.is_empty() { "Not detected".to_owned() } else { a.gateways.join(", ") })
+                                .unwrap_or_else(|| "—".to_owned());
+                            ui.monospace(gateway);
+                            ui.end_row();
                         });
                 }
             });
@@ -219,7 +235,7 @@ impl eframe::App for OnuTesterApp {
             ui.add_space(10.0);
             ui.label(egui::RichText::new("TEST CHECKLIST").strong());
             checklist_row(ui, "1. Ethernet link / negotiated speed", self.link_status, &self.link_detail);
-            checklist_row(ui, "2. DHCP / IP discovery", TestStatus::NotAvailable, "Not implemented — next milestone.");
+            checklist_row(ui, "2. ONU management IP discovery", TestStatus::NotAvailable, "PC IPv4 and gateway are shown above. Finding an ONU management IP is not implemented yet.");
             checklist_row(ui, "3. ONU identification", TestStatus::NotAvailable, "Not implemented — later milestone.");
             checklist_row(ui, "4. LAN stability", TestStatus::NotAvailable, "Not implemented — later milestone.");
             checklist_row(ui, "5. PON / GPON registration", TestStatus::NotAvailable, "Requires supported ONU/OLT management access.");
