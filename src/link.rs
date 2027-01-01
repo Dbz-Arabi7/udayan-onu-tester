@@ -30,9 +30,8 @@ pub fn list_ethernet_adapters() -> Result<Vec<AdapterLink>, String> {
         let mut candidate = vec![0u8; size as usize];
         let ptr = candidate.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH;
 
-        let result = unsafe {
-            GetAdaptersAddresses(AF_UNSPEC.0 as u32, flags, None, Some(ptr), &mut size)
-        };
+        let result =
+            unsafe { GetAdaptersAddresses(AF_UNSPEC.0 as u32, flags, None, Some(ptr), &mut size) };
 
         if result == ERROR_SUCCESS.0 {
             break candidate;
