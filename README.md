@@ -14,6 +14,8 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - Probes common management service ports (HTTP/HTTPS, SSH and Telnet) without attempting logins.
 - Reads an HTTP page title and server header when a plain HTTP management page responds.
 - Reads the Windows ARP cache for a candidate IP's MAC address when available.
+- Runs five repeat TCP connections to a discovered management service and reports a short LAN stability sample.
+- Shows fiber as PENDING until the operator marks it connected; PON/optical checks remain unavailable without compatible management access.
 - Performs a basic outbound TCP reachability check to 1.1.1.1:443.
 - Includes unit tests for bounded candidate selection and basic HTTP fingerprint parsing.
 - Keeps PON, optical and throughput results explicitly unavailable until supported diagnostics exist.
