@@ -5,9 +5,10 @@
 // - Real Ethernet adapter link state, MAC address and negotiated link speed.
 // - Manual re-test plus automatic refresh while the app is open.
 //
-// Not implemented yet: DHCP/IP discovery, ONU fingerprinting, LAN soak test,
-// PON/GPON registration, optical power, internet throughput, inventory or
-// final health verdict. Those must not be represented as passed tests.
+// Implemented: Windows adapter discovery, active-lease DHCP metadata, bounded
+// ONU management probes and targeted read-only V-SOL SNMP diagnostics.
+// Still pending: passive DHCP OFFER capture, calibrated optical thresholds,
+// throughput, inventory/history and reference-cable retest.
 
 mod diagnostics;
 mod link;
@@ -484,6 +485,7 @@ impl eframe::App for OnuTesterApp {
                     "ONU phase: {}",
                     report.phase_status.map(|s| format!("{} ({s})", vsol_snmp::phase_status_label(s))).unwrap_or_else(|| "Unavailable".to_owned())
                 ));
+                ui.label(format!("ONU vendor ID: {}", report.vendor_id.as_deref().unwrap_or("Unavailable")));
                 ui.label(format!("ONU serial: {}", report.serial.as_deref().unwrap_or("Unavailable")));
                 ui.label(format!("ONU model: {}", report.model.as_deref().unwrap_or("Unavailable")));
                 ui.label(format!("Software version: {}", report.software_version.as_deref().unwrap_or("Unavailable")));
