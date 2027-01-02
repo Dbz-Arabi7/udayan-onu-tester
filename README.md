@@ -7,7 +7,8 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - Rust + eframe/egui desktop dashboard.
 - Reads Windows physical Ethernet adapter details: adapter name, description, MAC, link state and negotiated speed.
 - Selects the exact PC Ethernet adapter connected to the ONU.
-- Displays the PC-side IPv4 address and default gateway.
+- Displays the PC-side IPv4 address, default gateway and DHCPv4 server reported by the active Windows lease.
+- Includes the DHCP server as a bounded management-IP discovery candidate when Windows has an active DHCP lease; this is lease metadata, not passive DHCP OFFER capture.
 - Refreshes physical adapter state every two seconds.
 - Runs a read-only ONU management discovery in a background thread.
 - Checks a small allow-list of common private ONU management addresses plus the selected adapter gateway.
@@ -28,7 +29,8 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - The tool does not configure the PC network adapter.
 - The tool does not set a static IP, change routes, or alter DNS.
 - The tool does not send configuration commands to the ONU, OLT or MikroTik.
-- The discovery scan does not sweep the whole subnet. It checks only a small list of common management IPs and the selected adapter's gateway.
+- The discovery scan does not sweep the whole subnet. It checks only a small list of common management IPs, the selected adapter's gateway and its active-lease DHCP server when available.
+- The application does not passively capture transient DHCP OFFER packets and does not send DHCP DISCOVER packets.
 - The tool does not attempt default passwords, credential guessing, or authentication bypass.
 - An open port, HTTP title, ARP MAC, or vendor keyword is only a clue. It is not proof of exact model or device health.
 
@@ -52,10 +54,11 @@ Download the `udayan-onu-tester-windows-x64` artifact from the latest successful
 2. Connect the ONU LAN port directly to the PC Ethernet port.
 3. Keep other Ethernet adapters disconnected or select the correct adapter manually.
 4. Wait for physical link-up.
-5. Press **Start Full Test**.
-6. Review discovered IPs, open ports, HTTP clues and ARP MAC if available.
-7. Connect fiber only when ready to test on the authorized optical/OLT setup.
-8. Never label the ONU healthy solely because Ethernet or an HTTP page responds.
+5. Confirm the selected adapter and review its IP, gateway and DHCP server (if Windows has an active lease).
+6. Press **Start Full Test**.
+7. Review discovered IPs, open ports, HTTP clues and ARP MAC if available.
+8. Connect fiber only when ready to test on the authorized optical/OLT setup.
+9. Never label the ONU healthy solely because Ethernet or an HTTP page responds.
 
 ## Verification
 
