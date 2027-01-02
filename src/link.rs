@@ -157,3 +157,24 @@ impl HasSocketAddress
 pub fn list_ethernet_adapters() -> Result<Vec<AdapterLink>, String> {
     Err("Ethernet and IP discovery require Windows and the Windows IP Helper API.".to_owned())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_ipv4_dhcp_server_address() {
+        assert_eq!(ipv4_from_parts(2, [192, 168, 100, 1]), Some("192.168.100.1".to_owned()));
+    }
+
+    #[test]
+    fn ignores_non_ipv4_dhcp_server_address() {
+        assert_eq!(ipv4_from_parts(23, [192, 168, 100, 1]), None);
+    }
+
+    #[test]
+    fn ignores_unspecified_and_loopback_dhcp_server_addresses() {
+        assert_eq!(ipv4_from_parts(2, [0, 0, 0, 0]), None);
+        assert_eq!(ipv4_from_parts(2, [127, 0, 0, 1]), None);
+    }
+}
