@@ -45,9 +45,13 @@ pub struct ScanReport {
     pub notes: Vec<String>,
 }
 
-pub fn scan_management_devices(local_ips: &[String], gateways: &[String]) -> ScanReport {
+pub fn scan_management_devices(
+    local_ips: &[String],
+    gateways: &[String],
+    dhcp_server: Option<&str>,
+) -> ScanReport {
     let started = Instant::now();
-    let candidates = candidate_addresses(local_ips, gateways);
+    let candidates = candidate_addresses(local_ips, gateways, dhcp_server);
     let count = candidates.len();
     let (tx, rx) = std::sync::mpsc::channel();
     for ip in candidates {
@@ -94,8 +98,15 @@ pub fn scan_management_devices(local_ips: &[String], gateways: &[String]) -> Sca
     }
 }
 
-fn candidate_addresses(local_ips: &[String], gateways: &[String]) -> Vec<String> {
+fn candidate_addresses(
+    local_ips: &[String],
+    gateways: &[String],
+    dhcp_server: Option<&str>,
+) -> Vec<String> {
     let mut values = Vec::new();
+    if let Some(server) = dhcp_server {
+        push_unique(&mut values, server.to_owned());
+    }
     for gateway in gateways {
         push_unique(&mut values, gateway.clone());
     }
@@ -121,6 +132,7 @@ fn candidate_addresses(local_ips: &[String], gateways: &[String]) -> Vec<String>
             }
         }
     }
+    values.truncate(10);
     values
 }
 
@@ -293,6 +305,7 @@ mod tests {
         let values = candidate_addresses(
             &["192.168.100.22".to_owned()],
             &["192.168.100.1".to_owned()],
+            None,
         );
         assert!(values.len() <= 10);
         assert_eq!(values.iter().filter(|x| *x == "192.168.100.1").count(), 1);
