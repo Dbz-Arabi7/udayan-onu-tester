@@ -163,7 +163,6 @@ pub fn read_onu(
 }
 
 #[cfg(test)]
-]
 mod tests {
     use super::*;
 
