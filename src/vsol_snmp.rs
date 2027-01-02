@@ -63,21 +63,10 @@ pub fn phase_status_label(status: i64) -> &'static str {
     }
 }
 
-fn get_value(session: &mut SyncSession, arcs: &[u64]) -> Option<Value<'static>> {
+fn get_text(session: &mut SyncSession, arcs: &[u64]) -> Option<String> {
     let oid = Oid::from(arcs).ok()?;
     let response = session.get(&oid).ok()?;
     let (_, value) = response.varbinds.next()?;
-    match value {
-        Value::OctetString(bytes) => Some(Value::OctetString(Box::leak(bytes.to_vec().into_boxed_slice()))),
-        Value::Integer(number) => Some(Value::Integer(number)),
-        Value::Unsigned32(number) => Some(Value::Unsigned32(number)),
-        Value::Counter32(number) => Some(Value::Counter32(number)),
-        Value::Counter64(number) => Some(Value::Counter64(number)),
-        _ => None,
-    }
-}
-
-fn value_text(value: Value<'_>) -> Option<String> {
     match value {
         Value::OctetString(bytes) => {
             let text = String::from_utf8_lossy(bytes).trim().to_owned();
@@ -91,12 +80,11 @@ fn value_text(value: Value<'_>) -> Option<String> {
     }
 }
 
-fn get_text(session: &mut SyncSession, arcs: &[u64]) -> Option<String> {
-    value_text(get_value(session, arcs)?)
-}
-
 fn get_integer(session: &mut SyncSession, arcs: &[u64]) -> Option<i64> {
-    match get_value(session, arcs)? {
+    let oid = Oid::from(arcs).ok()?;
+    let response = session.get(&oid).ok()?;
+    let (_, value) = response.varbinds.next()?;
+    match value {
         Value::Integer(number) => Some(number),
         Value::Unsigned32(number) => Some(i64::from(number)),
         Value::Counter32(number) => Some(i64::from(number)),
@@ -105,10 +93,14 @@ fn get_integer(session: &mut SyncSession, arcs: &[u64]) -> Option<i64> {
 }
 
 fn get_optical(session: &mut SyncSession, arcs: &[u64]) -> Option<f64> {
-    let value = get_value(session, arcs)?;
+    let oid = Oid::from(arcs).ok()?;
+    let response = session.get(&oid).ok()?;
+    let (_, value) = response.varbinds.next()?;
     match value {
         Value::OctetString(bytes) => parse_optical_value(bytes),
-        other => value_text(other)?.parse::<f64>().ok().filter(|v| v.is_finite()),
+        Value::Integer(number) => Some(number as f64),
+        Value::Unsigned32(number) => Some(f64::from(number)),
+        _ => None,
     }
 }
 
