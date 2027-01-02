@@ -34,9 +34,8 @@ pub fn list_ethernet_adapters() -> Result<Vec<AdapterLink>, String> {
         let mut candidate = vec![0usize; words];
         let ptr = candidate.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH;
 
-        let result = unsafe {
-            GetAdaptersAddresses(AF_UNSPEC.0 as u32, flags, None, Some(ptr), &mut size)
-        };
+        let result =
+            unsafe { GetAdaptersAddresses(AF_UNSPEC.0 as u32, flags, None, Some(ptr), &mut size) };
 
         if result == ERROR_SUCCESS.0 {
             break candidate;
@@ -108,14 +107,7 @@ where
             let raw = socket_address as *const u8;
             let family = unsafe { std::ptr::read_unaligned(raw as *const u16) };
             if family == 2 {
-                let octets = unsafe {
-                    [
-                        *raw.add(4),
-                        *raw.add(5),
-                        *raw.add(6),
-                        *raw.add(7),
-                    ]
-                };
+                let octets = unsafe { [*raw.add(4), *raw.add(5), *raw.add(6), *raw.add(7)] };
                 let address = std::net::Ipv4Addr::from(octets);
                 if !address.is_unspecified() && !address.is_loopback() {
                     addresses.push(address.to_string());
@@ -136,7 +128,9 @@ trait HasSocketAddress {
 }
 
 #[cfg(windows)]
-impl HasSocketAddress for windows::Win32::NetworkManagement::IpHelper::IP_ADAPTER_UNICAST_ADDRESS_LH {
+impl HasSocketAddress
+    for windows::Win32::NetworkManagement::IpHelper::IP_ADAPTER_UNICAST_ADDRESS_LH
+{
     unsafe fn socket_address(&self) -> *const windows::Win32::Networking::WinSock::SOCKADDR {
         self.Address.lpSockaddr
     }
@@ -147,7 +141,9 @@ impl HasSocketAddress for windows::Win32::NetworkManagement::IpHelper::IP_ADAPTE
 }
 
 #[cfg(windows)]
-impl HasSocketAddress for windows::Win32::NetworkManagement::IpHelper::IP_ADAPTER_GATEWAY_ADDRESS_LH {
+impl HasSocketAddress
+    for windows::Win32::NetworkManagement::IpHelper::IP_ADAPTER_GATEWAY_ADDRESS_LH
+{
     unsafe fn socket_address(&self) -> *const windows::Win32::Networking::WinSock::SOCKADDR {
         self.Address.lpSockaddr
     }
