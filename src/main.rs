@@ -103,12 +103,10 @@ impl OnuTesterApp {
                 self.adapters = adapters;
                 self.selected_adapter = previous_name
                     .and_then(|name| self.adapters.iter().position(|a| a.friendly_name == name))
-                    .or_else(|| {
-                        if self.adapters.is_empty() {
-                            None
-                        } else {
-                            Some(0)
-                        }
+                    .or(if self.adapters.is_empty() {
+                        None
+                    } else {
+                        Some(0)
                     });
 
                 self.last_error = None;
@@ -368,7 +366,7 @@ impl eframe::App for OnuTesterApp {
             checklist_row(ui, "1. Ethernet link / negotiated speed", self.link_status, &self.link_detail);
             let confirmed_identity = self.scan_report.as_ref().map(|r| r.devices.iter().any(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ConfirmedOnu)).unwrap_or(false);
             let reachable_unconfirmed = self.scan_report.as_ref().map(|r| r.devices.iter().any(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ReachableUnconfirmed)).unwrap_or(false);
-            checklist_row(ui, "2. Management device discovery", if confirmed_identity { TestStatus::Pass } else if reachable_unconfirmed { TestStatus::NotAvailable } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, if confirmed_identity { "An explicit vendor/protocol identity token was observed; exact model is not confirmed." } else if reachable_unconfirmed { "A service answered, but ONU identity is unconfirmed. This is not a PASS." } else { "No confirmed ONU identity. No response at guessed addresses is not proof of failure." });
+            checklist_row(ui, "2. Management device discovery", if confirmed_identity { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, if confirmed_identity { "An explicit vendor/protocol identity token was observed; exact model is not confirmed." } else if reachable_unconfirmed { "A service answered, but ONU identity is unconfirmed. This is not a PASS." } else { "No confirmed ONU identity. No response at guessed addresses is not proof of failure." });
             checklist_row(ui, "3. ONU identification", TestStatus::NotAvailable, "Only a vendor/protocol clue may be shown; exact model, serial and firmware are not implemented.");
             checklist_row(ui, "4. Candidate service stability", self.scan_report.as_ref().and_then(|r| r.devices.iter().find(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ConfirmedOnu)).map(|d| if d.stability_successes >= 4 { TestStatus::Pass } else { TestStatus::NotAvailable }).unwrap_or(if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }), "Five reconnect samples are meaningful only for a device with a confirmed ONU identity; otherwise no ONU stability result is claimed.");
             checklist_row(ui, "5. PON / GPON registration", TestStatus::NotAvailable, "Not tested: read-only OLT SNMP integration is not implemented. The fiber checkbox is not a PON sensor.");
