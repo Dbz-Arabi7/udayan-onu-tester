@@ -329,6 +329,12 @@ impl eframe::App for OnuTesterApp {
                         if let Some(title) = &device.page_title {
                             ui.label(format!("Page title: {title}"));
                         }
+                        if let Some(banner) = &device.ssh_banner {
+                            ui.label(format!("SSH banner (no login): {banner}"));
+                        }
+                        if let Some(banner) = &device.telnet_banner {
+                            ui.label(format!("Telnet banner (no login): {banner}"));
+                        }
                         match device.identity_confidence() {
                             diagnostics::IdentityConfidence::ConfirmedOnu => {
                                 ui.colored_label(egui::Color32::from_rgb(91, 171, 112), format!("ONU identity signal: {}", device.identity_clues.join(", ")));

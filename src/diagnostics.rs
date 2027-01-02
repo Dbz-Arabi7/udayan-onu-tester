@@ -14,6 +14,8 @@ pub struct DeviceProbe {
     pub http_status: Option<String>,
     pub server_header: Option<String>,
     pub page_title: Option<String>,
+    pub telnet_banner: Option<String>,
+    pub ssh_banner: Option<String>,
     pub identity_clues: Vec<String>,
     pub mac_address: Option<String>,
     pub stability_attempts: u8,
@@ -93,6 +95,10 @@ fn probe_device(ip: &str) -> Option<DeviceProbe> {
         let address = format!("{ip}:{port}");
         if let Ok(mut stream) = TcpStream::connect_timeout(&address.parse().ok()?, Duration::from_millis(350)) {
             found.open_ports.push(port);
+            if port == 22 || port == 23 {
+                let banner = read_service_banner(&mut stream);
+                if port == 22 { found.ssh_banner = banner; } else { found.telnet_banner = banner; }
+            }
             if port == 80 || port == 8080 {
                 let _ = stream.set_read_timeout(Some(Duration::from_millis(450)));
                 let _ = stream.set_write_timeout(Some(Duration::from_millis(450)));
@@ -111,6 +117,19 @@ fn probe_device(ip: &str) -> Option<DeviceProbe> {
     found.stability_successes = successes;
     found.stability_avg_ms = average;
     Some(found)
+}
+
+fn read_service_banner(stream: &mut TcpStream) -> Option<String> {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    let mut bytes = [0_u8; 512];
+    let size = stream.read(&mut bytes).ok()?;
+    let printable: String = bytes[..size]
+        .iter()
+        .filter(|byte| byte.is_ascii_graphic() || **byte == b' ')
+        .map(|byte| *byte as char)
+        .collect();
+    let banner = printable.trim().to_owned();
+    if banner.is_empty() { None } else { Some(banner.chars().take(256).collect()) }
 }
 
 fn measure_stability(ip: &str, port: u16) -> (u8, u8, Option<u128>) {
@@ -190,6 +209,12 @@ mod tests {
         assert!(probe.identity_clues.contains(&"HUAWEI".to_owned()));
         assert!(probe.identity_clues.contains(&"GPON".to_owned()));
         assert_eq!(probe.identity_confidence(), IdentityConfidence::ConfirmedOnu);
+    }
+    #[test]
+    fn banner_parser_keeps_printable_text_only() {
+        let bytes = [b'S', b'S', b'H', b'-', b'2', b'.', b'0', b' ', 0xff, b'V'];
+        let printable: String = bytes.iter().filter(|b| b.is_ascii_graphic() || **b == b' ').map(|b| *b as char).collect();
+        assert_eq!(printable, "SSH-2.0 V");
     }
     #[test]
     fn numeric_ipv4_sort_is_not_lexical() {
