@@ -19,11 +19,11 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - Labels the fiber checkbox as an operator confirmation, not an automatic sensor.
 - Separates reachable devices with unconfirmed identity from devices with explicit vendor/protocol identity clues; reachability alone is never ONU confirmation.
 - Sorts discovered IPv4 candidates numerically.
-- Uses a unit-tested verdict engine; READY requires link, confirmed identity, PON registration and optical power. Current build cannot issue READY because PON and optical checks are not implemented.
+- Uses a unit-tested verdict engine; READY requires link, confirmed identity, PON registration and calibrated optical power. The current build deliberately cannot issue READY because identity matching and optical thresholds are not fully validated.
 - Performs a basic outbound TCP reachability check to 1.1.1.1:443.
 - Supports targeted read-only SNMPv2c GET queries to a V-SOL OLT for a selected PON/ONU index: phase status, vendor ID, serial, model, software version, RX/TX power, temperature, voltage, bias and distance.
 - Includes unit tests for bounded candidate selection and basic HTTP fingerprint parsing.
-- Keeps PON, optical and throughput results explicitly unavailable until supported diagnostics exist.
+- Reads V-SOL PON phase status and raw optical readings when the OLT is reachable; optical thresholds are not calibrated. Throughput testing is not implemented.
 
 ## Safety boundaries
 
@@ -57,10 +57,11 @@ Download the `udayan-onu-tester-windows-x64` artifact from the latest successful
 3. Keep other Ethernet adapters disconnected or select the correct adapter manually.
 4. Wait for physical link-up.
 5. Confirm the selected adapter and review its IP, gateway and DHCP server (if Windows has an active lease).
-6. Press **Start Full Test**.
-7. Review discovered IPs, open ports, HTTP clues and ARP MAC if available.
-8. Connect fiber only when ready to test on the authorized optical/OLT setup.
-9. Never label the ONU healthy solely because Ethernet or an HTTP page responds.
+6. If OLT access is available, enter its management IP, read-only SNMP community, and the target PON/ONU indexes in the V-SOL panel. The community stays in app memory only.
+7. Press **Start Full Test**; configured OLT checks run alongside local discovery. The separate **Read OLT Diagnostics** button can also run them independently.
+8. Review discovered IPs, open ports, HTTP clues, ARP MAC and OLT readings if available.
+9. Connect fiber only when ready to test on the authorized optical/OLT setup.
+10. Never label the ONU healthy solely because Ethernet or an HTTP page responds.
 
 ## Verification
 
