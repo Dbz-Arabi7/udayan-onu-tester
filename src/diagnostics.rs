@@ -298,6 +298,18 @@ mod tests {
         assert_eq!(values.iter().filter(|x| *x == "192.168.100.1").count(), 1);
     }
     #[test]
+    fn includes_dhcp_server_once_and_ignores_invalid_values() {
+        let values = candidate_addresses(
+            &["192.168.100.22".to_owned()],
+            &["192.168.100.1".to_owned()],
+            Some("192.168.100.1"),
+        );
+        assert_eq!(values.iter().filter(|ip| *ip == "192.168.100.1").count(), 1);
+        let invalid = candidate_addresses(&[], &[], Some("not-an-ip"));
+        assert!(!invalid.contains(&"not-an-ip".to_owned()));
+    }
+
+    #[test]
     fn rejects_non_ipv4_candidates() {
         let mut values = Vec::new();
         push_unique(&mut values, "not-an-ip".to_owned());
