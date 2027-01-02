@@ -11,6 +11,7 @@
 
 mod diagnostics;
 mod link;
+mod verdict;
 
 use eframe::egui;
 use std::sync::mpsc;
@@ -291,7 +292,7 @@ impl eframe::App for OnuTesterApp {
                 });
             });
             ui.small("Read-only scan of common ONU management IPs and the selected gateway. No subnet-wide scan and no device configuration changes.");
-            ui.checkbox(&mut self.fiber_connected, "Fiber cable connected to this ONU");
+            ui.checkbox(&mut self.fiber_connected, "Operator confirms fiber is connected (manual input)");
             if let Some(report) = &self.scan_report {
                 ui.label(format!(
                     "Checked {} addresses in {} ms • Internet TCP check: {}",
@@ -305,7 +306,7 @@ impl eframe::App for OnuTesterApp {
                 for device in &report.devices {
                     egui::Frame::group(ui.style()).show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.strong(format!("Device candidate: {}", device.ip));
+                            ui.strong(format!("Reachable device: {}", device.ip));
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 ui.label(format!("Ports: {:?}", device.open_ports));
                             });
@@ -328,8 +329,13 @@ impl eframe::App for OnuTesterApp {
                         if let Some(title) = &device.page_title {
                             ui.label(format!("Page title: {title}"));
                         }
-                        if !device.identity_clues.is_empty() {
-                            ui.label(format!("Identity clues (unconfirmed): {}", device.identity_clues.join(", ")));
+                        match device.identity_confidence() {
+                            diagnostics::IdentityConfidence::ConfirmedOnu => {
+                                ui.colored_label(egui::Color32::from_rgb(91, 171, 112), format!("ONU identity signal: {}", device.identity_clues.join(", ")));
+                            }
+                            diagnostics::IdentityConfidence::ReachableUnconfirmed => {
+                                ui.colored_label(egui::Color32::YELLOW, "Reachable device — ONU identity unconfirmed (not a PASS)");
+                            }
                         }
                     });
                 }
@@ -345,11 +351,13 @@ impl eframe::App for OnuTesterApp {
             ui.add_space(10.0);
             ui.label(egui::RichText::new("TEST CHECKLIST").strong());
             checklist_row(ui, "1. Ethernet link / negotiated speed", self.link_status, &self.link_detail);
-            checklist_row(ui, "2. ONU management IP discovery", if self.scan_report.as_ref().map(|r| !r.devices.is_empty()).unwrap_or(false) { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, "Checks a limited set of common management addresses and reports reachable services. No response is not proof of a faulty ONU.");
-            checklist_row(ui, "3. ONU identification", TestStatus::NotAvailable, "Not implemented — later milestone.");
-            checklist_row(ui, "4. LAN stability", self.scan_report.as_ref().and_then(|r| r.devices.first()).map(|d| if d.stability_successes >= 4 { TestStatus::Pass } else { TestStatus::Fail }).unwrap_or(if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }), "Five TCP reconnect samples are taken against the first discovered management service; this is a short check, not a long soak test.");
-            checklist_row(ui, "5. PON / GPON registration", if self.fiber_connected { TestStatus::NotAvailable } else { TestStatus::Waiting }, if self.fiber_connected { "Fiber marked connected, but PON registration needs supported ONU/OLT management access." } else { "PENDING — connect the fiber cable to attempt optical/PON diagnostics." });
-            checklist_row(ui, "6. Optical power", if self.fiber_connected { TestStatus::NotAvailable } else { TestStatus::Waiting }, if self.fiber_connected { "Fiber marked connected, but optical power needs supported ONU/OLT diagnostics." } else { "PENDING — waiting for fiber connection." });
+            let confirmed_identity = self.scan_report.as_ref().map(|r| r.devices.iter().any(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ConfirmedOnu)).unwrap_or(false);
+            let reachable_unconfirmed = self.scan_report.as_ref().map(|r| r.devices.iter().any(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ReachableUnconfirmed)).unwrap_or(false);
+            checklist_row(ui, "2. Management device discovery", if confirmed_identity { TestStatus::Pass } else if reachable_unconfirmed { TestStatus::NotAvailable } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, if confirmed_identity { "An explicit vendor/protocol identity token was observed; exact model is not confirmed." } else if reachable_unconfirmed { "A service answered, but ONU identity is unconfirmed. This is not a PASS." } else { "No confirmed ONU identity. No response at guessed addresses is not proof of failure." });
+            checklist_row(ui, "3. ONU identification", TestStatus::NotAvailable, "Only a vendor/protocol clue may be shown; exact model, serial and firmware are not implemented.");
+            checklist_row(ui, "4. Candidate service stability", self.scan_report.as_ref().and_then(|r| r.devices.iter().find(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ConfirmedOnu)).map(|d| if d.stability_successes >= 4 { TestStatus::Pass } else { TestStatus::NotAvailable }).unwrap_or(if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }), "Five reconnect samples are meaningful only for a device with a confirmed ONU identity; otherwise no ONU stability result is claimed.");
+            checklist_row(ui, "5. PON / GPON registration", TestStatus::NotAvailable, "Not tested: read-only OLT SNMP integration is not implemented. The fiber checkbox is not a PON sensor.");
+            checklist_row(ui, "6. Optical power", TestStatus::NotAvailable, "Not tested: optical RX/TX readings require supported read-only OLT/ONU diagnostics.");
             checklist_row(ui, "7. Internet reachability", self.scan_report.as_ref().map(|r| if r.internet_reachable { TestStatus::Pass } else { TestStatus::Fail }).unwrap_or(TestStatus::Waiting), "Basic TCP reachability to 1.1.1.1:443 only; this is not a bandwidth/speed test.");
             checklist_row(ui, "8. Internet throughput", TestStatus::NotAvailable, "A reliable throughput test requires an approved test endpoint; not implemented.");
 
@@ -362,11 +370,21 @@ impl eframe::App for OnuTesterApp {
             });
 
             ui.add_space(8.0);
-            ui.colored_label(
-                egui::Color32::from_rgb(220, 166, 70),
-                "VERDICT: INCOMPLETE — PON registration and optical power are not yet verified.",
+            let verdict = verdict::evaluate(
+                if self.link_status == TestStatus::Pass { verdict::CheckState::Passed } else if self.link_status == TestStatus::Fail { verdict::CheckState::Failed } else { verdict::CheckState::NotRun },
+                verdict::CheckState::NotRun,
+                verdict::CheckState::NotRun,
+                if confirmed_identity { verdict::CheckState::Passed } else if self.scan_report.is_some() { verdict::CheckState::NotRun } else { verdict::CheckState::Pending },
+                false,
             );
-            ui.small("Adapter state refreshes automatically every 2 seconds. A link failure can also be caused by a bad cable, disabled NIC, or power issue.");
+            let (verdict_text, verdict_color) = match verdict.verdict {
+                verdict::Verdict::Ready => ("READY", egui::Color32::from_rgb(91, 171, 112)),
+                verdict::Verdict::Reject => ("REJECT", egui::Color32::from_rgb(211, 83, 83)),
+                verdict::Verdict::Incomplete => ("INCOMPLETE", egui::Color32::from_rgb(220, 166, 70)),
+            };
+            ui.colored_label(verdict_color, format!("VERDICT: {verdict_text}"));
+            ui.small(&verdict.reason);
+            ui.small("A confirmed failure and known-good reference-cable retest are not yet implemented. PON and optical checks are unavailable, so this build cannot issue READY.");
         });
     }
 }
