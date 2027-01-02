@@ -13,6 +13,9 @@ mod diagnostics;
 mod link;
 mod verdict;
 
+#[cfg(test)]
+mod vsol_snmp;
+
 use eframe::egui;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
