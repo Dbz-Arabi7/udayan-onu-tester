@@ -67,7 +67,7 @@ pub fn phase_status_label(status: i64) -> &'static str {
 
 fn get_text(session: &mut SyncSession, arcs: &[u64]) -> Option<String> {
     let oid = Oid::from(arcs).ok()?;
-    let response = session.get(&oid).ok()?;
+    let mut response = session.get(&oid).ok()?;
     let (_, value) = response.varbinds.next()?;
     match value {
         Value::OctetString(bytes) => {
@@ -84,7 +84,7 @@ fn get_text(session: &mut SyncSession, arcs: &[u64]) -> Option<String> {
 
 fn get_integer(session: &mut SyncSession, arcs: &[u64]) -> Option<i64> {
     let oid = Oid::from(arcs).ok()?;
-    let response = session.get(&oid).ok()?;
+    let mut response = session.get(&oid).ok()?;
     let (_, value) = response.varbinds.next()?;
     match value {
         Value::Integer(number) => Some(number),
@@ -96,7 +96,7 @@ fn get_integer(session: &mut SyncSession, arcs: &[u64]) -> Option<i64> {
 
 fn get_optical(session: &mut SyncSession, arcs: &[u64]) -> Option<f64> {
     let oid = Oid::from(arcs).ok()?;
-    let response = session.get(&oid).ok()?;
+    let mut response = session.get(&oid).ok()?;
     let (_, value) = response.varbinds.next()?;
     match value {
         Value::OctetString(bytes) => parse_optical_value(bytes),
@@ -163,6 +163,7 @@ pub fn read_onu(
 }
 
 #[cfg(test)]
+]
 mod tests {
     use super::*;
 
