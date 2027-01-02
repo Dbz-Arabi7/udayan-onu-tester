@@ -103,7 +103,13 @@ impl OnuTesterApp {
                 self.adapters = adapters;
                 self.selected_adapter = previous_name
                     .and_then(|name| self.adapters.iter().position(|a| a.friendly_name == name))
-                    .or_else(|| if self.adapters.is_empty() { None } else { Some(0) });
+                    .or_else(|| {
+                        if self.adapters.is_empty() {
+                            None
+                        } else {
+                            Some(0)
+                        }
+                    });
 
                 self.last_error = None;
                 self.update_selected_adapter();
@@ -177,7 +183,10 @@ impl OnuTesterApp {
 
 impl eframe::App for OnuTesterApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let completed = self.scan_receiver.as_ref().and_then(|rx| rx.try_recv().ok());
+        let completed = self
+            .scan_receiver
+            .as_ref()
+            .and_then(|rx| rx.try_recv().ok());
         if let Some(report) = completed {
             self.scan_running = false;
             self.add_log(format!(
