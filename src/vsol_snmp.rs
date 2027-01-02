@@ -3,7 +3,8 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 const PHASE_STATUS: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 1, 1, 5];
-const ONU_SERIAL: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 2, 1, 5];
+const ONU_VENDOR_ID: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 4, 1, 3];
+const ONU_SERIAL: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 4, 1, 5];
 const ONU_MODEL: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 4, 1, 17];
 const ONU_VERSION: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 4, 1, 4];
 const ONU_TEMPERATURE: &[u64] = &[1, 3, 6, 1, 4, 1, 37950, 1, 1, 6, 1, 1, 3, 1, 3];
@@ -18,6 +19,7 @@ const SYS_DESCR: &[u64] = &[1, 3, 6, 1, 2, 1, 1, 1, 0];
 pub struct VsolOnuReport {
     pub olt_system_description: Option<String>,
     pub phase_status: Option<i64>,
+    pub vendor_id: Option<String>,
     pub serial: Option<String>,
     pub model: Option<String>,
     pub software_version: Option<String>,
@@ -134,6 +136,7 @@ pub fn read_onu(
     let report = VsolOnuReport {
         olt_system_description: get_text(&mut session, SYS_DESCR),
         phase_status: get_integer(&mut session, &index(PHASE_STATUS)),
+        vendor_id: get_text(&mut session, &index(ONU_VENDOR_ID)),
         serial: get_text(&mut session, &index(ONU_SERIAL)),
         model: get_text(&mut session, &index(ONU_MODEL)),
         software_version: get_text(&mut session, &index(ONU_VERSION)),
@@ -151,7 +154,10 @@ pub fn read_onu(
         || report.rx_power_dbm.is_some()
         || report.tx_power_dbm.is_some();
     if report.olt_system_description.is_none() && !any_onu_value {
-        return Err("No SNMP response received. Check reachability, SNMP version and read-only community.".to_owned());
+        return Err(
+            "No SNMP response received. Check reachability, SNMP version and read-only community."
+                .to_owned(),
+        );
     }
     Ok(report)
 }
