@@ -62,6 +62,7 @@ struct OnuTesterApp {
     scan_report: Option<diagnostics::ScanReport>,
     scan_running: bool,
     fiber_connected: bool,
+    reference_retest_confirmed: bool,
     olt_ip: String,
     olt_community: String,
     olt_pon_index: String,
@@ -89,6 +90,7 @@ impl Default for OnuTesterApp {
             scan_report: None,
             scan_running: false,
             fiber_connected: false,
+            reference_retest_confirmed: false,
             olt_ip: String::new(),
             olt_community: String::new(),
             olt_pon_index: "1".to_owned(),
@@ -152,6 +154,7 @@ impl OnuTesterApp {
             self.add_log("Cannot start discovery: Ethernet link is down.");
             return;
         }
+        self.reference_retest_confirmed = false;
         let local_ips = adapter.ipv4_addresses.clone();
         let gateways = adapter.gateways.clone();
         let dhcp_server = adapter.dhcp_server.clone();
@@ -517,6 +520,14 @@ impl eframe::App for OnuTesterApp {
             ui.add_space(10.0);
             ui.label(egui::RichText::new("TEST CHECKLIST").strong());
             checklist_row(ui, "1. Ethernet link / negotiated speed", self.link_status, &self.link_detail);
+            if self.link_status == TestStatus::Fail {
+                ui.checkbox(
+                    &mut self.reference_retest_confirmed,
+                    "Known-good ONU power and Ethernet cable retested; link still fails",
+                );
+            } else {
+                self.reference_retest_confirmed = false;
+            }
             let confirmed_identity = self.scan_report.as_ref().map(|r| r.devices.iter().any(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ConfirmedOnu)).unwrap_or(false);
             let reachable_unconfirmed = self.scan_report.as_ref().map(|r| r.devices.iter().any(|d| d.identity_confidence() == diagnostics::IdentityConfidence::ReachableUnconfirmed)).unwrap_or(false);
             checklist_row(ui, "2. Management device discovery", if confirmed_identity { TestStatus::Pass } else if self.scan_report.is_some() { TestStatus::NotAvailable } else { TestStatus::Waiting }, if confirmed_identity { "An explicit vendor/protocol identity token was observed; exact model is not confirmed." } else if reachable_unconfirmed { "A service answered, but ONU identity is unconfirmed. This is not a PASS." } else { "No confirmed ONU identity. No response at guessed addresses is not proof of failure." });
@@ -555,7 +566,7 @@ impl eframe::App for OnuTesterApp {
                 match olt_phase { Some(3) => verdict::CheckState::Passed, Some(_) => verdict::CheckState::Failed, None => verdict::CheckState::NotRun },
                 verdict::CheckState::NotRun,
                 if confirmed_identity { verdict::CheckState::Passed } else if self.scan_report.is_some() { verdict::CheckState::NotRun } else { verdict::CheckState::Pending },
-                false,
+                self.reference_retest_confirmed && self.link_status == TestStatus::Fail,
             );
             let (verdict_text, verdict_color) = match verdict.verdict {
                 verdict::Verdict::Ready => ("READY", egui::Color32::from_rgb(91, 171, 112)),
