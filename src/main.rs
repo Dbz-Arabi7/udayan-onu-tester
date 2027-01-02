@@ -135,13 +135,14 @@ impl OnuTesterApp {
         }
         let local_ips = adapter.ipv4_addresses.clone();
         let gateways = adapter.gateways.clone();
+        let dhcp_server = adapter.dhcp_server.clone();
         let (tx, rx) = mpsc::channel();
         self.scan_receiver = Some(rx);
         self.scan_report = None;
         self.scan_running = true;
         self.add_log("Started safe ONU management discovery.");
         std::thread::spawn(move || {
-            let report = diagnostics::scan_management_devices(&local_ips, &gateways);
+            let report = diagnostics::scan_management_devices(&local_ips, &gateways, dhcp_server.as_deref());
             let _ = tx.send(report);
         });
     }
@@ -278,6 +279,14 @@ impl eframe::App for OnuTesterApp {
                                 .unwrap_or_else(|| "—".to_owned());
                             ui.monospace(gateway);
                             ui.end_row();
+
+                            ui.label("DHCP server (active lease)");
+                            let dhcp_server = self.selected_adapter
+                                .and_then(|i| self.adapters.get(i))
+                                .and_then(|a| a.dhcp_server.as_deref())
+                                .unwrap_or("Not assigned / unavailable");
+                            ui.monospace(dhcp_server);
+                            ui.end_row();
                         });
                 }
             });
@@ -298,7 +307,7 @@ impl eframe::App for OnuTesterApp {
                     }
                 });
             });
-            ui.small("Read-only scan of common ONU management IPs and the selected gateway. No subnet-wide scan and no device configuration changes.");
+            ui.small("Read-only scan of common ONU management IPs, gateway and DHCP server from the active Windows lease. This does not capture DHCP OFFER packets or change adapter settings.");
             ui.checkbox(&mut self.fiber_connected, "Operator confirms fiber is connected (manual input)");
             if let Some(report) = &self.scan_report {
                 ui.label(format!(
