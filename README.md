@@ -15,7 +15,10 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - Reads an HTTP page title and server header when a plain HTTP management page responds.
 - Reads the Windows ARP cache for a candidate IP's MAC address when available.
 - Runs five repeat TCP connections to a discovered management service and reports a short LAN stability sample.
-- Shows fiber as PENDING until the operator marks it connected; PON/optical checks remain unavailable without compatible management access.
+- Labels the fiber checkbox as an operator confirmation, not an automatic sensor.
+- Separates reachable devices with unconfirmed identity from devices with explicit vendor/protocol identity clues; reachability alone is never ONU confirmation.
+- Sorts discovered IPv4 candidates numerically.
+- Uses a unit-tested verdict engine; READY requires link, confirmed identity, PON registration and optical power. Current build cannot issue READY because PON and optical checks are not implemented.
 - Performs a basic outbound TCP reachability check to 1.1.1.1:443.
 - Includes unit tests for bounded candidate selection and basic HTTP fingerprint parsing.
 - Keeps PON, optical and throughput results explicitly unavailable until supported diagnostics exist.
