@@ -165,6 +165,18 @@ impl OnuTesterApp {
                 diagnostics::scan_management_devices(&local_ips, &gateways, dhcp_server.as_deref());
             let _ = tx.send(report);
         });
+
+        let pon = self.olt_pon_index.parse::<u32>().ok();
+        let onu = self.olt_onu_index.parse::<u32>().ok();
+        if !self.olt_running
+            && !self.olt_community.is_empty()
+            && self.olt_ip.parse::<std::net::Ipv4Addr>().is_ok()
+            && pon.zip(onu)
+                .map(|(pon, onu)| vsol_snmp::validate_indexes(pon, onu))
+                .unwrap_or(false)
+        {
+            self.start_olt_diagnostics();
+        }
     }
 
     fn start_olt_diagnostics(&mut self) {
