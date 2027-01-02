@@ -12,6 +12,7 @@ pub struct AdapterLink {
     pub speed_mbps: u64,
     pub ipv4_addresses: Vec<String>,
     pub gateways: Vec<String>,
+    pub dhcp_server: Option<String>,
 }
 
 #[cfg(windows)]
@@ -72,6 +73,7 @@ pub fn list_ethernet_adapters() -> Result<Vec<AdapterLink>, String> {
 
             let ipv4_addresses = unsafe { collect_ipv4_addresses(adapter.FirstUnicastAddress) };
             let gateways = unsafe { collect_ipv4_addresses(adapter.FirstGatewayAddress) };
+            let dhcp_server = unsafe { read_ipv4_socket_address(adapter.Dhcpv4Server.lpSockaddr) };
 
             results.push(AdapterLink {
                 friendly_name,
@@ -81,6 +83,7 @@ pub fn list_ethernet_adapters() -> Result<Vec<AdapterLink>, String> {
                 speed_mbps,
                 ipv4_addresses,
                 gateways,
+                dhcp_server,
             });
         }
 
@@ -88,6 +91,31 @@ pub fn list_ethernet_adapters() -> Result<Vec<AdapterLink>, String> {
     }
 
     Ok(results)
+}
+
+fn ipv4_from_parts(family: u16, octets: [u8; 4]) -> Option<String> {
+    if family != 2 {
+        return None;
+    }
+    let address = std::net::Ipv4Addr::from(octets);
+    if address.is_unspecified() || address.is_loopback() {
+        None
+    } else {
+        Some(address.to_string())
+    }
+}
+
+#[cfg(windows)]
+unsafe fn read_ipv4_socket_address(
+    socket_address: *const windows::Win32::Networking::WinSock::SOCKADDR,
+) -> Option<String> {
+    if socket_address.is_null() {
+        return None;
+    }
+    let raw = socket_address as *const u8;
+    let family = unsafe { std::ptr::read_unaligned(raw as *const u16) };
+    let octets = unsafe { [*raw.add(4), *raw.add(5), *raw.add(6), *raw.add(7)] };
+    ipv4_from_parts(family, octets)
 }
 
 #[cfg(windows)]
