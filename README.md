@@ -21,6 +21,7 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - Sorts discovered IPv4 candidates numerically.
 - Uses a unit-tested verdict engine; READY requires link, confirmed identity, PON registration and optical power. Current build cannot issue READY because PON and optical checks are not implemented.
 - Performs a basic outbound TCP reachability check to 1.1.1.1:443.
+- Supports targeted read-only SNMPv2c GET queries to a V-SOL OLT for a selected PON/ONU index: phase status, vendor ID, serial, model, software version, RX/TX power, temperature, voltage, bias and distance.
 - Includes unit tests for bounded candidate selection and basic HTTP fingerprint parsing.
 - Keeps PON, optical and throughput results explicitly unavailable until supported diagnostics exist.
 
@@ -28,10 +29,11 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 
 - The tool does not configure the PC network adapter.
 - The tool does not set a static IP, change routes, or alter DNS.
-- The tool does not send configuration commands to the ONU, OLT or MikroTik.
+- The tool does not send configuration commands to the ONU, OLT or MikroTik. The V-SOL integration uses SNMP GET requests only; it does not issue SNMP SET.
 - The discovery scan does not sweep the whole subnet. It checks only a small list of common management IPs, the selected adapter's gateway and its active-lease DHCP server when available.
 - The application does not passively capture transient DHCP OFFER packets and does not send DHCP DISCOVER packets.
 - The tool does not attempt default passwords, credential guessing, or authentication bypass.
+- The OLT community string is entered locally, masked in the UI and kept only in app memory; it is not saved or logged.
 - An open port, HTTP title, ARP MAC, or vendor keyword is only a clue. It is not proof of exact model or device health.
 
 ## What cannot be confirmed from the PC Ethernet cable alone
@@ -42,7 +44,7 @@ A Windows 10/11 desktop bench tool for checking one returned ONU at a time.
 - Reliable Internet throughput without a known test endpoint.
 - Full hardware health.
 
-PON and optical checks generally require supported ONU management (for example, read-only OMCI/vendor diagnostics) or read-only access to the ISP's OLT. This application currently has no OLT integration or credentials. It must therefore return **INCOMPLETE**, not READY, when those required checks are unavailable.
+PON registration and optical values can be queried from a reachable V-SOL OLT using the configured read-only SNMP community and the correct PON/ONU indexes. This integration has not yet been tested against the office OLT firmware. Optical thresholds are not calibrated, so a returned reading is displayed as evidence but is not automatically marked healthy. The app must return **INCOMPLETE**, not READY, while required evidence or calibration is missing.
 
 ## Run the application
 
