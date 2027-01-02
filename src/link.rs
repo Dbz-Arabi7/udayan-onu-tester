@@ -192,7 +192,10 @@ mod tests {
 
     #[test]
     fn decodes_ipv4_dhcp_server_address() {
-        assert_eq!(ipv4_from_parts(2, [192, 168, 100, 1]), Some("192.168.100.1".to_owned()));
+        assert_eq!(
+            ipv4_from_parts(2, [192, 168, 100, 1]),
+            Some("192.168.100.1".to_owned())
+        );
     }
 
     #[test]
