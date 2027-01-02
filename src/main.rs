@@ -174,7 +174,8 @@ impl OnuTesterApp {
         if !self.olt_running
             && !self.olt_community.is_empty()
             && self.olt_ip.parse::<std::net::Ipv4Addr>().is_ok()
-            && pon.zip(onu)
+            && pon
+                .zip(onu)
                 .map(|(pon, onu)| vsol_snmp::validate_indexes(pon, onu))
                 .unwrap_or(false)
         {
@@ -264,10 +265,7 @@ impl eframe::App for OnuTesterApp {
             self.scan_report = Some(report);
             self.scan_receiver = None;
         }
-        let olt_completed = self
-            .olt_receiver
-            .as_ref()
-            .and_then(|rx| rx.try_recv().ok());
+        let olt_completed = self.olt_receiver.as_ref().and_then(|rx| rx.try_recv().ok());
         if let Some(result) = olt_completed {
             self.olt_running = false;
             self.olt_receiver = None;
