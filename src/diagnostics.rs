@@ -137,8 +137,9 @@ fn parse_http_clues(response: &str, found: &mut DeviceProbe) {
     if let Some(start) = lower.find("<title>") {
         if let Some(end) = lower[start + 7..].find("</title>") { found.page_title = Some(response[start + 7..start + 7 + end].trim().to_owned()); }
     }
-    let tokens: Vec<String> = lower.split(|c: char| !c.is_ascii_alphanumeric()).filter(|s| !s.is_empty()).map(str::to_owned).collect();
-    for clue in ["huawei", "zte", "fiberhome", "v-sol", "vsoll", "raisecom", "gpon", "epon"] {
+    let canonical = lower.replace("v-sol", "vsol");
+    let tokens: Vec<String> = canonical.split(|c: char| !c.is_ascii_alphanumeric()).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+    for clue in ["huawei", "zte", "fiberhome", "vsol", "raisecom", "gpon", "epon"] {
         if tokens.iter().any(|token| token == clue) {
             let label = clue.to_uppercase();
             if !found.identity_clues.contains(&label) { found.identity_clues.push(label); }
