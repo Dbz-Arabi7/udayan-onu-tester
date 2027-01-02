@@ -142,7 +142,8 @@ impl OnuTesterApp {
         self.scan_running = true;
         self.add_log("Started safe ONU management discovery.");
         std::thread::spawn(move || {
-            let report = diagnostics::scan_management_devices(&local_ips, &gateways, dhcp_server.as_deref());
+            let report =
+                diagnostics::scan_management_devices(&local_ips, &gateways, dhcp_server.as_deref());
             let _ = tx.send(report);
         });
     }
